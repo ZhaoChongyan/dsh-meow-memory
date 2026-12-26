@@ -77,10 +77,38 @@ export interface DreamGroup {
 
 /** 一轮 = 一种记忆类型（原子 / topic / 项目总结）。 */
 export interface DreamRound {
-  kind: 'atomic' | 'topic' | 'project-summary'
+  kind: 'atomic' | 'topic' | 'fade' | 'project-summary'
   groups: DreamGroup[]
   /** 仅 project-summary 轮：本窗口涉及的项目名清单（AI 逐个调 memory_project 复查）。 */
   projects?: string[]
+}
+
+// ── 淡忘候选（最小版）────────────────────────────────────────────────────────
+// 只筛「零散原子事实 / 话题」两层：importance 较低、一直没被检索命中过（hit_count ≤ 2）、
+// 最近一次使用/更新距今超过 FADE_CANDIDATE_DAYS 天。rules/lesson/user/soul/project 不淡忘
+// （教训、偏好、项目结构不该被压成模糊印象）。
+// 注：hit_count 记的是「被检索/注入命中的次数」，不是用户对话里提到它的次数——最小版
+// 用这个现成冷热信号近似「只提过一两次」。是否真该淡忘由模型在 fade 轮看条目内容决定。
+export const FADE_CANDIDATE_DAYS = 14
+export const FADE_MAX_CANDIDATES = 20
+export const FADE_MAX_HITS = 2
+
+export function collectFadeCandidates(db: ReturnType<typeof getDb>, now = Date.now()): MemoryRow[] {
+  const ageMs = FADE_CANDIDATE_DAYS * 86_400_000
+  const out: MemoryRow[] = []
+  for (const level of ['fact', 'topic'] as const) {
+    for (const r of db.list(level)) {
+      if (r.status !== 'active') continue
+      if (r.importance >= 3) continue
+      if (r.hit_count > FADE_MAX_HITS) continue
+      const lastUsed = r.last_accessed_at ?? r.updated_at
+      if (now - lastUsed < ageMs) continue
+      out.push(r)
+    }
+  }
+  return out
+    .sort((a, b) => (a.last_accessed_at ?? a.updated_at) - (b.last_accessed_at ?? b.updated_at))
+    .slice(0, FADE_MAX_CANDIDATES)
 }
 
 /** 绝对时间戳（UTC 分钟级，与封存时间戳一致）。 */
@@ -145,6 +173,9 @@ export function collectDreamRounds(
   const rounds: DreamRound[] = []
   if (atomic.length > 0) rounds.push({ kind: 'atomic', groups: groupByProject(atomic) })
   rounds.push({ kind: 'topic', groups: groupByProject(topic) }) // topic 轮默认触发（空轮也让 AI 回顾建新 topic）
+  // 淡忘轮（最小版）：全库筛出的低频旧条目候选，有候选才追加。手动 /dream 也会走到。
+  const fade = collectFadeCandidates(db)
+  if (fade.length > 0) rounds.push({ kind: 'fade', groups: groupByProject(fade) })
   // 第 3 轮=项目总结：项目集合=候选条目 project 并集（projectList 自动排除 全局/未标记；
   // db.list 不筛状态，前序轮归档不会让轮数中途变化）。没碰过任何项目就不发这一轮。
   const projects = new Set<string>()
@@ -210,7 +241,8 @@ export function buildDreamMessage(
       .join('\n\n')
     // 列表块：有组 = 空行+组文本（组间空行）；空轮（topic 默认触发）= 换行+提示（对应指导 2）。
     const listBlock = round.groups.length === 0 ? `\n${lbl('dream.topic.empty')}` : `\n\n${groupsText}`
-    lines.push(...resolveSlotText(round.kind === 'topic' ? 'dream-topic' : 'dream-atomic', { list: listBlock, groupMarker }).split('\n'))
+    const slot = round.kind === 'topic' ? 'dream-topic' : round.kind === 'fade' ? 'dream-fade' : 'dream-atomic'
+    lines.push(...resolveSlotText(slot, { list: listBlock, groupMarker }).split('\n'))
   }
   return createUserMessage({ content: [{ type: 'text', text: lines.join('\n') }], source: PLUGIN_SOURCE })
 }

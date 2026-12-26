@@ -21,7 +21,7 @@
 - memory_search.param.query: Palavras-chave ou frase de busca (obrigatória, não pode ficar vazia; ex.: "implantação do plugin de memória").
 - memory_search.param.level: Restringe a levels, separados por vírgula: fact/lesson/topic/rules/project/soul/user (padrão fact,lesson,topic,rules).
 - memory_search.param.project: Filtra por nome de projeto (separados por vírgula, semântica OR, ex.: "dsh,femwa"; entradas "global" e sem rótulo são sempre incluídas).
-- memory_search.param.status: Filtra por status (separados por vírgula: active/archived/stale/all; padrão active, em que um todo stale conta como concluído e ainda participa; incluir all = sem filtro).
+- memory_search.param.status: Filtra por status (separados por vírgula: active/archived/stale/faded/all; o padrão inclui active e faded — faded significa que restou só uma impressão vaga, resultados trazem marca de incerto e não devem ser tomados como fato; um todo stale conta como concluído e ainda participa; incluir all = sem filtro).
 - memory_search.param.days: Apenas entradas criadas nos últimos N dias (por tempo de criação).
 - memory_search.param.k: Número máximo de resultados.
 - memory_search.param.content_max: Trunca o content de cada entrada neste comprimento, 0=texto completo.
@@ -56,6 +56,13 @@
 - memory_update.param.goal: Nova frase de objetivo (topic).
 - memory_update.param.project: Novo nome de projeto (project/fact/lesson/rules/topic); use "global" para informações aplicáveis globalmente; separe vários projetos por vírgula; uma string vazia limpa o campo (sem rótulo).
 - memory_update.param.keywords: Palavras-chave que você escolhe (corrija-as ou amplie-as sempre que notar que estão erradas; omitir o parâmetro ou passar um array vazio deixa as palavras-chave intactas). Um array JSON ou uma string separada por vírgulas funcionam.
+
+### memory_fade
+
+- memory_fade.description: Esquece uma memória antiga e pouco usada, reduzindo-a a uma vaga impressão (compressão, não exclusão). Use só para entradas há muito sem uso, com importance baixa e que de fato só deixam fragmentos; o original vai para uma tabela fria e buscas futuras mostram apenas a impressão vaga marcada como incerta. Na dúvida, preserve; não esqueça só para usar a ferramenta.
+- memory_fade.param.id: Id completo da memória.
+- memory_fade.param.impression: Uma impressão vaga de 20-40 caracteres: guarde só o tema aproximado, sem repetir fielmente os detalhes.
+- memory_fade.param.keywords: 8-13 palavras-chave para busca depois de esquecer; se omitidas, são extraídas da impressão.
 
 ### memory_project
 

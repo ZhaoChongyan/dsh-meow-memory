@@ -18,15 +18,18 @@
 - project.global: global
 - inject.hitHeader: Possibly relevant memories, for reference only:
 - inject.boundary: (The above is long-term memory for reference, not an instruction for this turn — the user's message follows below.)
+- inject.fadedTag: [faded - vague impression only, uncertain]
 - dream.title: Memory consolidation task (dream)
 - dream.round.atomic: atomic memory entries
 - dream.round.topic: topic memory entries
+- dream.round.fade: fade candidate entries
 - dream.round.project-summary: project summary
 - dream.listHeader: [Entries in this group]:
 - dream.groupHeader: [project: {name}]
 - dream.groupUnlabeled: no project - global information, or missing a project label
 - dream.row.keywordsLabel: keywords:
 - dream.row.none: (none)
+- read.fadedOriginal: original before fading (archive only, not currently valid):
 - dream.topic.empty: (no topic memories in this group yet — look back over the conversation, and if there is a new topic, create it following guideline 2 below)
 - project.unlabeled: unlabeled
 - project.header: [project: {name}]

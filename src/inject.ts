@@ -444,9 +444,9 @@ function buildProjectSection(db: MemoryDb, workspace: string, project: string, d
     '',
     '——',
     '说明：此处只提供 active 的记忆。',
-    `如果你想看非 active 条目（archived=删除 / stale=完结），或某条记忆的具体时间戳（记忆时间戳=该窗口 dream 封存时刻）、记忆来源（source_session）、重要性、关键词等元数据，可以直接去搜记忆库 SQLite：${dbPath}`,
-    '（库内结构：七层表 soul/user/project/fact/lesson/topic/rules，字段含 id/title/content/importance/keywords/status/corrected/project/subcategory/goal/source_session/created_at/updated_at（记忆时间戳=最后更新时间）/last_accessed_at/editHistory_infoFrom；另有 dream_log 整理留痕表、windows 窗口时间表；也可按 id 用 memory_read 看单条完整元数据）',
-    'editHistory_infoFrom = 编辑史：每次编辑追加一条事件（分号分隔），格式「场景-动作-会话短id-turn(n)」或「场景-动作-会话短id-turnRange(a,b)」。场景 jot=随手记/reflect=反思/dream=整理；动作 remember=memory_remember 写入（新建或合并）/update=memory_update 改字段/archive=归档/stale=完结。turn(n)=第 n 轮随手写下、出处即该轮；turnRange(a,b)=第 b 轮（反思/dream 处理轮）整理了素材第 a 到 b-1 轮（含头不含尾，b 本身不是素材）。会话短 id=会话 id 剥 "session-" 前缀取前 8 位。',
+    `如果你想看非 active 条目（archived=删除 / stale=完结 / faded=淡忘，只剩模糊印象），或某条记忆的具体时间戳（记忆时间戳=该窗口 dream 封存时刻）、记忆来源（source_session）、重要性、关键词等元数据，可以直接去搜记忆库 SQLite：${dbPath}`,
+    '（库内结构：七层表 soul/user/project/fact/lesson/topic/rules，字段含 id/title/content/importance/keywords/status/corrected/project/subcategory/goal/source_session/created_at/updated_at（记忆时间戳=最后更新时间）/last_accessed_at/editHistory_infoFrom；另有 dream_log 整理留痕表、windows 窗口时间表、faded_archive 淡忘原文冷表；也可按 id 用 memory_read 看单条完整元数据）',
+    'editHistory_infoFrom = 编辑史：每次编辑追加一条事件（分号分隔），格式「场景-动作-会话短id-turn(n)」或「场景-动作-会话短id-turnRange(a,b)」。场景 jot=随手记/reflect=反思/dream=整理；动作 remember=memory_remember 写入（新建或合并）/update=memory_update 改字段/archive=归档/stale=完结/fade=淡忘。turn(n)=第 n 轮随手写下、出处即该轮；turnRange(a,b)=第 b 轮（反思/dream 处理轮）整理了素材第 a 到 b-1 轮（含头不含尾，b 本身不是素材）。会话短 id=会话 id 剥 "session-" 前缀取前 8 位。',
     `如果你想了解未被记录的更多细节，可以直接去搜会话历史目录（dsh 的 session 日志，位置由 DSH_HOME 决定，默认 ~/.dsh/sessions，喵版为 dsh-home/sessions），按会话 id 查原始记录。`,
   ].join('\n')
   return { text, ids }
@@ -568,15 +568,17 @@ function hitQuery(
   userText: string,
   o: InjectOptions,
   dir: string,
-): Array<{ id: string; level: string; content: string; updated_at: number | null }> {
+): Array<{ id: string; level: string; content: string; updated_at: number | null; status: string }> {
   const seenState = readSeenFile(workspace, sessionId, dir)
   const currentProject = seenState.currentProject
   const hitRows = [
-    ...db.list('fact', { status: 'active' }),
-    ...db.list('lesson', { status: 'active' }),
-    ...db.list('rules', { status: 'active' }),
-    ...db.list('topic', { status: 'active' }),
+    ...db.list('fact'),
+    ...db.list('lesson'),
+    ...db.list('rules'),
+    ...db.list('topic'),
   ].filter((r) =>
+    (r.status === 'active' || r.status === 'faded')
+    &&
     (isGlobalScope(r.project) || (currentProject !== null && projectCovers(r.project, currentProject)))
     && r.source_session !== sessionId // 本 session 建立的记忆在上下文里，不命中
     && !seenState.injected.includes(r.id), // 已注入先排除再截断（#67）：先 hitTopK 后过滤，
@@ -596,7 +598,7 @@ function hitQuery(
   return hits
     .map((h) => {
       const row = byId.get(h.id)
-      return { id: h.id, level: h.level, content: row?.content ?? h.content, project: row?.project ?? null, updated_at: row?.updated_at ?? null }
+      return { id: h.id, level: h.level, content: row?.content ?? h.content, project: row?.project ?? null, updated_at: row?.updated_at ?? null, status: row?.status ?? 'active' }
     })
 }
 
@@ -626,7 +628,7 @@ export function buildHitInjection(
     const time = h.updated_at
       ? ` ${new Date(h.updated_at).toISOString().slice(0, 16).replace('T', ' ')} [${relativeTime(h.updated_at)}]`
       : ''
-    lines.push(`[${proj} : ${h.level}] [${h.id}]${time}`)
+    lines.push(`[${proj} : ${h.level}] [${h.id}]${time}${h.status === 'faded' ? ` ${lbl('inject.fadedTag')}` : ''}`)
     lines.push(h.content)
     lines.push('')
   }

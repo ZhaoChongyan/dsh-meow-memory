@@ -314,7 +314,7 @@ function editContextOf(exec: ToolRunContext, workspace: string, dir: string): { 
 }
 
 /** 事件串：场景-动作-会话短id-位置。 */
-function editEventOf(ctx: NonNullable<ReturnType<typeof editContextOf>>, action: 'remember' | 'update' | 'archive' | 'stale'): string {
+function editEventOf(ctx: NonNullable<ReturnType<typeof editContextOf>>, action: 'remember' | 'update' | 'archive' | 'stale' | 'fade'): string {
   const loc = ctx.fromTurn !== null ? `turnRange(${ctx.fromTurn},${ctx.turn})` : `turn(${ctx.turn})`
   return `${ctx.scenario}-${action}-${ctx.shortId}-${loc}`
 }
@@ -547,6 +547,7 @@ function searchTool(dir: string): ToolDefinition {
                 project: { type: 'string', description: T('memory_search.out.hits.project') },
                 score: { type: 'number' },
                 updated_at: { type: 'number', description: T('memory_search.out.hits.updated_at') },
+                status: { type: 'string' },
                 explain: {
                   type: 'object',
                   additionalProperties: false,
@@ -564,7 +565,7 @@ function searchTool(dir: string): ToolDefinition {
         },
       },
       render: (_args, value) => {
-        const v = value as { note?: string; hits?: Array<{ id?: string; level?: string; content?: string; keywords?: unknown; project?: string | null; updated_at?: number | null; score?: number; explain?: { bm25?: number; importance?: number; recencyWeight?: number; status?: string } }> }
+        const v = value as { note?: string; hits?: Array<{ id?: string; level?: string; content?: string; keywords?: unknown; project?: string | null; updated_at?: number | null; score?: number; status?: string; explain?: { bm25?: number; importance?: number; recencyWeight?: number; status?: string } }> }
         const lines = [String(v.note ?? '')]
         for (const h of v.hits ?? []) {
           // 检索元数据视图：归属 + id + 相对时间 + 关键词（无关键词回退原文开头）；原文内容不显示。
@@ -573,7 +574,8 @@ function searchTool(dir: string): ToolDefinition {
           // 归属显示：'全局'=真全局；null=未标记（可能是数据 bug）；多值 join '/'（如 dsh/femo）。
           const proj = `${projectLabel(h.project)} : ${String(h.level ?? '')}`
           const rel = relativeTime(h.updated_at ?? null)
-          lines.push(`[${proj}] [${String(h.id ?? '')}] [${rel}] 关于：${about}`)
+          const fadedMark = h.status === 'faded' ? ` ${L('inject.fadedTag')}` : ''
+          lines.push(`[${proj}] [${String(h.id ?? '')}] [${rel}]${fadedMark} 关于：${about}`)
           // explain=true（#51/#79）：分项得分追加一行。宿主把 render 产物作为工具结果
           // content 喂给模型（dsh-tools createSuccessResult）——只进结构化字段不渲染
           // 等于对模型不可见（#79 的报告即因此误判功能缺失）。
@@ -677,6 +679,7 @@ function searchTool(dir: string): ToolDefinition {
             project: row?.project ?? '',
             score: Math.round(h.score * 100) / 100,
             updated_at: h.updated_at ?? 0,
+            status: row?.status ?? 'active',
             // 可解释检索（#51）：explain=true 时附分项得分。状态过滤是检索前的二值
             // 过滤、不进打分——这里补 status 字段让分解完整。
             ...(explain
@@ -841,6 +844,7 @@ function readTool(dir: string): ToolDefinition {
           keywords: { type: 'array', items: { type: 'string' } },
           project: { type: 'string' },
           goal: { type: 'string' },
+          faded_original: { type: 'string' },
           corrected: { type: 'boolean' },
           created_at: { type: 'number' },
           updated_at: { type: 'number' },
@@ -848,7 +852,7 @@ function readTool(dir: string): ToolDefinition {
         },
       },
       render: (_args, value) => {
-        const v = value as { found?: boolean; ambiguous?: Array<{ id?: string; level?: string; title?: string }>; level?: unknown; title?: unknown; content?: unknown; status?: unknown; project?: unknown; goal?: unknown; editHistory_infoFrom?: unknown }
+        const v = value as { found?: boolean; ambiguous?: Array<{ id?: string; level?: string; title?: string }>; level?: unknown; title?: unknown; content?: unknown; status?: unknown; project?: unknown; goal?: unknown; faded_original?: unknown; editHistory_infoFrom?: unknown }
         const hint = '如果你确实需要更多细节，可以直接去聊天记录里搜索相关关键词。'
         if (!v.found) return [{ type: 'text' as const, text: `未找到该记忆。${hint}` }]
         if (Array.isArray(v.ambiguous) && v.ambiguous.length > 0) {
@@ -861,6 +865,9 @@ function readTool(dir: string): ToolDefinition {
         if (v.goal) parts.push(`目标：${String(v.goal)}`)
         if (typeof v.editHistory_infoFrom === 'string' && v.editHistory_infoFrom.length > 0) parts.push(`editHistory: ${v.editHistory_infoFrom}`)
         parts.push(String(v.content ?? ''))
+        if (typeof v.faded_original === 'string' && v.faded_original.length > 0) {
+          parts.push(`${L('read.fadedOriginal')}${v.faded_original}`)
+        }
         parts.push(hint)
         return [{ type: 'text' as const, text: parts.join('\n') }]
       },
@@ -887,6 +894,7 @@ function readTool(dir: string): ToolDefinition {
       const { row } = matches[0]
       // 查阅留痕（v0.17.0）：dream 第一轮清单的"查阅过"源（memory_project 全景不标记，第三轮专门复查）。
       markAccessed(workspace, sessionIdOf(exec) ?? 'unknown', [row.id], dir)
+      const original = row.status === 'faded' ? db.getFadedOriginal(row.id) : undefined
       return {
         found: true,
         id: row.id,
@@ -898,6 +906,7 @@ function readTool(dir: string): ToolDefinition {
         keywords: row.keywords,
         project: row.project ?? '',
         goal: row.goal ?? '',
+        ...(original ? { faded_original: original.content } : {}),
         corrected: row.corrected === 1,
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -907,6 +916,87 @@ function readTool(dir: string): ToolDefinition {
     presentCall(args: unknown): { card: 'generic'; title: string; kind: 'read' } {
       const parsed = args as { id?: unknown }
       return { card: 'generic', title: `memory_read: ${String(parsed.id ?? '').slice(0, 16)}`, kind: 'read' }
+    },
+  }
+}
+
+/**
+ * memory_fade：把一条低频旧记忆压缩成一句模糊印象（淡忘）。
+ * 原文进 faded_archive 冷表留底；条目 status=faded，content 只剩印象。
+ * 检索仍能命中，但结果与注入都会带「已淡忘、不确定」标记。
+ */
+function fadeTool(dir: string): ToolDefinition {
+  return {
+    name: 'memory_fade',
+    description: T('memory_fade.description'),
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['id', 'impression'],
+      properties: {
+        id: { type: 'string', description: T('memory_fade.param.id') },
+        impression: { type: 'string', description: T('memory_fade.param.impression') },
+        keywords: {
+          anyOf: [
+            { type: 'array', items: { type: 'string' } },
+            { type: 'string' },
+          ],
+          description: T('memory_fade.param.keywords'),
+        },
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['ok'],
+        properties: {
+          ok: { type: 'boolean' },
+          id: { type: 'string' },
+          level: { type: 'string' },
+        },
+      },
+      render: (_args, value) => {
+        const v = value as { ok?: boolean; level?: unknown; id?: unknown }
+        return [{ type: 'text' as const, text: v.ok ? `✅ 已淡忘（${String(v.level ?? '')} ${String(v.id ?? '')}）——只留模糊印象，原文已归档。` : '淡忘失败：未找到该记忆或该条目不是 active 状态。' }]
+      },
+    },
+    async execute(args: unknown, exec: ToolRunContext) {
+      refuseOrThrow('write', exec)
+      const parsed = args as { id?: unknown; impression?: unknown; keywords?: unknown }
+      const id = typeof parsed.id === 'string' ? parsed.id.trim() : ''
+      if (!id) throw new Error('memory_fade: id 不能为空')
+      const impression = typeof parsed.impression === 'string' ? parsed.impression.trim() : ''
+      if (!impression) throw new Error('memory_fade: impression 不能为空——请给出一句简短模糊印象')
+      const workspace = workspaceOf(exec)
+      if (!workspace) throw new Error('memory_fade: 无法确定工作区（会话无 cwd）——记忆工具需在有工作区 cwd 的会话内调用，外部/无会话调用链不受支持（#94）')
+      const db = getDb(workspace, dir)
+      const sessionId = sessionIdOf(exec)
+      const matches = db.findByIdAll(id)
+      if (matches.length > 1) {
+        const list = matches.map((m) => `${m.level}:${m.row.id} ${m.row.title || m.row.content.slice(0, 40)}`).join('；')
+        throw new Error(`memory_fade: 短 id "${id}" 命中 ${matches.length} 条（${list}），请改用完整 id`)
+      }
+      const found = matches[0]
+      if (!found || found.row.status !== 'active') return { ok: false, id, level: found?.level ?? '' }
+      let keywords = normalizeKeywords(parsed.keywords)
+      if (keywords.length === 0) keywords = extractKeywords(impression)
+      if (keywords.length === 0) keywords = found.row.keywords
+      const patch: MemoryPatch = {
+        content: impression,
+        status: 'faded',
+        keywords,
+      }
+      const editCtx = editContextOf(exec, workspace, dir)
+      if (editCtx) patch.editHistory = appendEditEvent(found.row.editHistory_infoFrom, editEventOf(editCtx, 'fade'))
+      db.archiveFaded(found.row, Date.now())
+      const ok = db.update(found.level, found.row.id, patch)
+      if (ok) markWritten(workspace, sessionId ?? 'unknown', [found.row.id], dir)
+      return { ok, id: found.row.id, level: found.level }
+    },
+    presentCall(args: unknown): { card: 'generic'; title: string; kind: 'write' } {
+      const parsed = args as { id?: unknown }
+      return { card: 'generic', title: `memory_fade: ${String(parsed.id ?? '').slice(0, 12)}`, kind: 'write' }
     },
   }
 }
@@ -1139,6 +1229,7 @@ export function registerMemoryTools(
   register(findSimilarTool(dir))
   register(readTool(dir))
   register(updateTool(dir, opts.privacy === true))
+  register(fadeTool(dir))
   register(projectTool(dir))
   register(homeTool())
 }

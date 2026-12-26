@@ -18,15 +18,18 @@
 - project.global: global
 - inject.hitHeader: Memórias possivelmente relevantes, apenas para referência:
 - inject.boundary: (O acima é memória de longo prazo, apenas referência — não é uma instrução deste turno; a mensagem do usuário vem abaixo.)
+- inject.fadedTag: [esquecido - só impressão vaga, incerto]
 - dream.title: Tarefa de consolidação de memória (dream)
 - dream.round.atomic: entradas de memória atômicas
 - dream.round.topic: entradas de memória de topic
+- dream.round.fade: entradas candidatas a esquecimento
 - dream.round.project-summary: resumo de projeto
 - dream.listHeader: [Entradas neste grupo]:
 - dream.groupHeader: [project: {name}]
 - dream.groupUnlabeled: sem projeto - informação global, ou faltando o rótulo de projeto
 - dream.row.keywordsLabel: keywords:
 - dream.row.none: (nenhuma)
+- read.fadedOriginal: original antes de esquecer (só arquivo, não é válido atualmente):
 - dream.topic.empty: (ainda não há memórias de topic neste grupo — reveja a conversa e, se houver um novo topic, crie-o seguindo a diretriz 2 abaixo)
 - project.unlabeled: sem rótulo
 - project.header: [project: {name}]

@@ -21,7 +21,7 @@
 - memory_search.param.query: Search keywords or sentence (required, must not be empty; e.g. "memory plugin deployment").
 - memory_search.param.level: Restrict to levels, comma-separated: fact/lesson/topic/rules/project/soul/user (default fact,lesson,topic,rules).
 - memory_search.param.project: Filter by project name (comma-separated, OR semantics, e.g. "dsh,femo"; "global" and unlabeled entries are always included).
-- memory_search.param.status: Filter by status (comma-separated: active/archived/stale/all; default active, where a stale todo counts as completed and still participates; including all = no filter).
+- memory_search.param.status: Filter by status (comma-separated: active/archived/stale/faded/all; default includes active and faded — faded means only a vague impression is left, results carry an uncertain tag and must not be treated as fact; a stale todo counts as completed and still participates; including all = no filter).
 - memory_search.param.days: Only entries created in the last N days (by creation time).
 - memory_search.param.k: Maximum number of results.
 - memory_search.param.content_max: Truncate each entry's content to this length, 0=full text.
@@ -56,6 +56,13 @@
 - memory_update.param.goal: New goal sentence (topic).
 - memory_update.param.project: New project name (project/fact/lesson/rules/topic); use "global" for globally applicable information; comma-separate several projects; an empty string clears it (unlabeled).
 - memory_update.param.keywords: Keywords you choose (fix or extend them whenever you notice they are off; omitting the parameter or passing an empty array leaves the keywords untouched). A JSON array or a comma-separated string both work.
+
+### memory_fade
+
+- memory_fade.description: Fade an old low-frequency memory into a single vague impression (compression, not deletion). Use only for entries unused for a long time with low importance that really only leave scattered fragments; the original is archived in a cold table, and later search hits show only the vague impression marked uncertain. When unsure, keep it; do not fade just to use the tool.
+- memory_fade.param.id: Full id of the memory.
+- memory_fade.param.impression: One vague impression of 20-40 characters: keep only the rough subject, do not faithfully restate details.
+- memory_fade.param.keywords: 8-13 keywords for retrieval after fading; if omitted they are extracted from the impression.
 
 ### memory_project
 

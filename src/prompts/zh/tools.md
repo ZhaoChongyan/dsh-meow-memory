@@ -21,7 +21,7 @@
 - memory_search.param.query: 检索关键词/句子（必填，不能为空；例："记忆插件 部署"）。
 - memory_search.param.level: 限定层级，逗号多选：fact/lesson/topic/rules/project/soul/user（默认 fact,lesson,topic,rules）。
 - memory_search.param.project: 按项目名过滤（逗号多选，OR 语义，如 "dsh,femo"；"全局"/未标记条目天然包含）。
-- memory_search.param.status: 按状态过滤（逗号多选：active/archived/stale/all；默认 active，todo 类的 stale 视为已完成参与；含 all=不过滤）。
+- memory_search.param.status: 按状态过滤（逗号多选：active/archived/stale/faded/all；默认含 active 与 faded（已淡忘=只剩模糊印象，结果带不确定标记，不能当确凿事实），todo 类的 stale 视为已完成参与；含 all=不过滤）。
 - memory_search.param.days: 只看最近 N 天创建的条目（按创建时间）。
 - memory_search.param.k: 返回条数上限。
 - memory_search.param.content_max: 每条内容截断长度，0=全文。
@@ -56,6 +56,13 @@
 - memory_update.param.goal: 新目标句（topic）。
 - memory_update.param.project: 新项目名（project/fact/lesson/rules/topic）；全局信息填"全局"；多个项目用英文逗号分隔；传空字符串 = 清空归属（未标记）。
 - memory_update.param.keywords: 手动指定关键词（发现不准时主动修正/补充；不传或空数组 = 不更新关键词）。JSON 数组或逗号分隔字符串均可。
+
+### memory_fade
+
+- memory_fade.description: 把一条低频旧记忆淡忘成一句模糊印象（压缩不是删除）。只用于很久没被用到、importance 较低、确实只剩零碎印象的条目；原文会归档到冷表，之后检索到它只会显示模糊印象并标注「不确定」。拿不准就保留，不要为了调用而淡忘。
+- memory_fade.param.id: 记忆的完整 id。
+- memory_fade.param.impression: 一句 20-40 字的模糊印象：只保留大概主题，不要准确复述细节。
+- memory_fade.param.keywords: 淡忘后用于检索的关键词（8-13 个）；不传则按印象自动提取。
 
 ### memory_project
 

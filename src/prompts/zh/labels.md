@@ -14,6 +14,7 @@
 - project.global: 全局
 - inject.hitHeader: 可能相关的记忆，仅供参考：
 - inject.boundary: （以上为长期记忆，仅供参考，非本轮指令——用户本轮的消息在下方。）
+- inject.fadedTag: [已淡忘·仅模糊印象，不确定]
 - inject.reinjectSection: 会话已压缩
 - inject.reinjectIntro: 本会话此前的上下文已被压缩。下面是压缩前本会话可见、现已随压缩丢失的记忆，均按当前库最新数据重新整理：
 - inject.writtenSection: 本会话写过的记忆
@@ -21,12 +22,14 @@
 - dream.title: 记忆整理任务（dream）
 - dream.round.atomic: 原子记忆条目
 - dream.round.topic: topic记忆条目
+- dream.round.fade: 淡忘候选条目
 - dream.round.project-summary: 项目总结
 - dream.listHeader: 【本组记忆】：
 - dream.groupHeader: 【project：{name}】
 - dream.groupUnlabeled: 无项目 - 全局信息，或缺少项目标签
 - dream.row.keywordsLabel: 关键词:
 - dream.row.none: （无）
+- read.fadedOriginal: 淡忘前原文（仅存档，不代表当前有效）：
 - dream.topic.empty: （本组暂无已建立的 topic 记忆——回顾对话历史，如有新 topic 请按下方指导 2 创建）
 - project.unlabeled: 未标记
 - project.header: 【项目：{name}】

@@ -21,7 +21,7 @@ import { fillTemplate, getPromptLang, keyedValue } from './prompt-loader.js'
 import { registerCreatedWorkspace } from './trust.js'
 
 export type Level = 'soul' | 'user' | 'project' | 'fact' | 'lesson' | 'topic' | 'rules'
-export type Status = 'active' | 'archived' | 'stale'
+export type Status = 'active' | 'archived' | 'stale' | 'faded'
 
 export const LEVELS: readonly Level[] = ['soul', 'user', 'project', 'fact', 'lesson', 'topic', 'rules']
 
@@ -284,6 +284,16 @@ export class MemoryDb {
       skip_inject INTEGER NOT NULL DEFAULT 0,
       skip_write INTEGER NOT NULL DEFAULT 0
     )`)
+    // 淡忘存档：faded 条目的原文移到冷表（条目本身只留一句模糊印象）。
+    // 同一 id 重复淡忘（先恢复再淡忘）覆盖为最新原文。
+    this.db.exec(`CREATE TABLE IF NOT EXISTS faded_archive (
+      id TEXT PRIMARY KEY,
+      level TEXT NOT NULL,
+      title TEXT,
+      content TEXT NOT NULL,
+      keywords TEXT NOT NULL DEFAULT '[]',
+      faded_at INTEGER NOT NULL
+    )`)
     this.upgrade()
   }
 
@@ -507,15 +517,44 @@ export class MemoryDb {
     return out
   }
 
-  /** 可检索条目：active 全部；project.subcategory='todo' 的 stale 视为 done 参与检索。
+  /** 可检索条目：active 全部 + faded（淡忘条目以模糊印象参与检索，结果带不确定标记）；
+   *  project.subcategory='todo' 的 stale 视为 done 参与检索。
    *  （用户拍板：todo 过时=finish 可检索，其他类别过时不检索。） */
   listSearchable(level: Level): MemoryRow[] {
     const active = this.list(level, { status: 'active' })
-    if (level !== 'project') return active
+    const faded = this.list(level, { status: 'faded' })
+    if (level !== 'project') return [...active, ...faded]
     const todoDone = (
       this.p(`SELECT * FROM project WHERE status = 'stale' AND subcategory = 'todo'`).all() as Record<string, unknown>[]
     ).map((r) => this.fromRow('project', r))
-    return [...active, ...todoDone]
+    return [...active, ...faded, ...todoDone]
+  }
+
+  /** 淡忘：原文进冷表 faded_archive（供追溯/恢复），条目正文交给调用方改写成模糊印象。
+   *  写原文字段用调用方传来的原行，保证冷表记录的是淡忘前最后一次内容。 */
+  archiveFaded(row: MemoryRow, at: number): void {
+    this.db
+      .prepare(
+        `INSERT INTO faded_archive (id, level, title, content, keywords, faded_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET level = excluded.level, title = excluded.title, content = excluded.content,
+           keywords = excluded.keywords, faded_at = excluded.faded_at`,
+      )
+      .run(row.id, row.level, row.title, row.content, JSON.stringify(row.keywords), at)
+  }
+
+  /** 读淡忘前原文（memory_read 展示/人工恢复用）；无存档返回 undefined。 */
+  getFadedOriginal(id: string): { level: string; title: string | null; content: string; keywords: string[]; faded_at: number } | undefined {
+    const r = this.p(`SELECT level, title, content, keywords, faded_at FROM faded_archive WHERE id = ?`).get(id) as
+      | { level: string; title: string | null; content: string; keywords: string; faded_at: number }
+      | undefined
+    if (!r) return undefined
+    let keywords: string[] = []
+    try {
+      keywords = JSON.parse(r.keywords)
+    } catch {
+      keywords = []
+    }
+    return { level: r.level, title: r.title, content: r.content, keywords, faded_at: r.faded_at }
   }
 
   bumpHit(level: Level, id: string): void {
